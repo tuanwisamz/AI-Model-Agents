@@ -2,7 +2,7 @@
 
 Open source local AI Agents that track new AI model releases from Anthropic, OpenAI and Google, and send them to you on Telegram.
 
-**Status:** in progress. It can find and remember new models, but not send alerts yet. See [Phases](docs/phases.md).
+**Status:** in progress. It can find and remember new models, but not send alerts yet.
 
 ## What you need
 - Python
@@ -20,4 +20,3 @@ python -m venv .venv
 ## Docs
 - [About](docs/about.md): what the project does
 - [Architecture](docs/architecture.md): stack, flow and folder structure
-- [Phases](docs/phases.md): what is done and what is next
