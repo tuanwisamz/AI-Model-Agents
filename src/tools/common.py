@@ -29,7 +29,10 @@ def fetch_models(source):
     except httpx.HTTPError as error:
         raise SourceError(f"{source.COMPANY}: download failed ({error})") from error
 
-    models = source.parse(response.content.decode("utf-8", "replace"))
+    try:
+        models = source.parse(response.content.decode("utf-8", "replace"))
+    except Exception as error:  # a surprise on one page must not stop the other companies
+        raise SourceError(f"{source.COMPANY}: could not read the page ({error!r})") from error
     if not models:
         raise SourceError(f"{source.COMPANY}: no models found, the page format may have changed")
     return models

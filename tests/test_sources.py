@@ -105,3 +105,9 @@ def test_a_failed_download_is_a_failure(monkeypatch):
     fake_download(monkeypatch, 503)
     with pytest.raises(common.SourceError, match="download failed"):
         common.fetch_models(fake_source(lambda page: ["unused"]))
+
+
+def test_a_page_that_cannot_be_read_is_a_failure(monkeypatch):
+    fake_download(monkeypatch, 200, "#### Feb 30")
+    with pytest.raises(common.SourceError, match="could not read"):
+        common.fetch_models(fake_source(lambda page: common.parse_date("February 30, 2027")))
