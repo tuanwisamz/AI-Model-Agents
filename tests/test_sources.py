@@ -37,9 +37,10 @@ def test_anthropic_finds_only_releases():
 def test_openai_finds_only_releases():
     models = read(openai_source)
     assert {
-        "gpt-6.2-cyber", "gpt-6.3-astra", "gpt-6.3-astra-healthcare", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-daybreak-blue-latest",
+        "gpt-6.2-cyber", "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-daybreak-blue-latest",
     } <= models.keys()
     assert "gpt-6-sol" not in models  # only in a "Fix" entry
+    assert not [model_id for model_id in models if "healthcare" in model_id]
     assert models["gpt-6.3-astra"].name == "GPT-6.3 Astra"
     assert models["gpt-6.3-astra"].released == date(2026, 12, 11)
     assert models["gpt-daybreak-blue-latest"].name == "GPT-Daybreak Blue Latest"  # its link text is "here"

@@ -9,7 +9,7 @@
 2. Fetch the company's official page
 3. Code finds the models and dates
 4. Compare with the saved list
-5. Qwen writes a short summary
+5. Qwen writes a short summary (alerts only)
 6. Send to Telegram
 
 ## Sources
@@ -19,8 +19,11 @@
 
 ## Rules
 - A release is a model ID we have not seen before. Its date is the earliest entry that announces it
+- OpenAI healthcare versions are skipped, because they are setups of models that already exist
 - Finding no models on a page counts as a failure
-- Qwen only summarises the fetched text. Names and dates come from the page
+- Qwen only summarises the fetched text. Names, dates and links come from the page
+- A summary with a number that is not on the page is not used
+- If Ollama is off or takes over 60 seconds, the alert is sent without a summary
 - First run saves the current models without sending alerts
 - Check every 6 hours by default (can be changed)
 - Telegram uses polling, so no public address is needed

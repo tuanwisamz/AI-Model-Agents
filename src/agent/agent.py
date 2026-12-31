@@ -1,12 +1,15 @@
 """Runs the flow: fetch each page, compare with the saved models, save the new ones."""
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from src.agent.memory import Memory
 from src.agent.search import find_model
+from src.models.llm_client import ask_llm
+from src.prompts.summary_prompt import INSTRUCTIONS, build_text
 from src.tools import SOURCES
-from src.tools.common import SourceError, fetch_models
+from src.tools.common import SourceError, fetch_models, one_line
 
 log = logging.getLogger(__name__)
 
@@ -62,3 +65,20 @@ def ask(path, source, text):
         else:
             memory.save(source.COMPANY, models)
         return find_model(source, text, memory.models(source.COMPANY)), error
+
+
+def summarize(model):
+    """Short summary of the release note, or "" if it can't be trusted. Raises LLMError if Ollama fails."""
+    text = build_text(model)
+    summary = one_line(ask_llm(INSTRUCTIONS, text))
+    invented = _numbers(summary) - _numbers(text)
+    wrong_price = re.search(r"per (input |output )?token", summary)  # prices are per million tokens
+    cut_off = not summary.endswith((".", "!"))
+    if invented or wrong_price or cut_off:
+        log.warning("Summary of %s not used: %s", model.model_id, summary)
+        return ""
+    return summary
+
+
+def _numbers(text):
+    return set(re.findall(r"\$?\d+(?:[.,]\d+)*", text))

@@ -6,9 +6,10 @@ from telegram import Bot, LinkPreviewOptions, Update
 from telegram.error import TelegramError
 from telegram.ext import Application, CommandHandler, Defaults, MessageHandler, filters
 
-from src.agent.agent import ask
+from src.agent.agent import ask, summarize
 from src.agent.memory import DB_PATH, Memory
 from src.agent.search import find_source
+from src.models.llm_client import LLMError
 from src.tools import SOURCES
 
 log = logging.getLogger(__name__)
@@ -17,17 +18,26 @@ NO_PREVIEW = LinkPreviewOptions(is_disabled=True)
 HELP = "Send a company and a model. Example: Anthropic Opus\nCompanies: " + ", ".join(source.COMPANY for source in SOURCES)
 
 
-def describe(model):
+def describe(model, summary=""):
     preview = " (preview)" if model.preview else ""
     day = f"{model.released:%B} {model.released.day}, {model.released.year}"
-    return f"{model.company} released {model.name}{preview} on {day}\n{model.url}"
+    title = f"{model.company} released {model.name}{preview} on {day}"
+    return "\n\n".join(part for part in (title, summary, model.url) if part)
 
 
 async def send_waiting(bot, chat_id, path=DB_PATH):
     """Send every waiting alert and warning. One is only marked as sent after Telegram accepts it."""
+    llm_works = True
     with Memory(path) as memory:
         for model in memory.waiting_alerts():
-            await bot.send_message(chat_id, describe(model), link_preview_options=NO_PREVIEW)
+            summary = ""
+            if llm_works:
+                try:
+                    summary = await asyncio.to_thread(summarize, model)
+                except LLMError as error:
+                    llm_works = False  # don't wait again for the next alerts
+                    log.warning("Alerts are sent without a summary: %s", error)
+            await bot.send_message(chat_id, describe(model, summary), link_preview_options=NO_PREVIEW)
             memory.mark_alerted(model)
             log.info("Alert sent: %s", model.model_id)
         for company in memory.waiting_warnings():

@@ -13,6 +13,9 @@ DAY = re.compile(r"^#### \w+ (\d+)\s*$", re.MULTILINE)
 MODEL_TAG = re.compile(r"Model: ([\w.-]+)")
 LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
 
+# Special setups of models that already exist
+SKIP = "-healthcare"
+
 
 def parse(page):
     models = []
@@ -27,6 +30,8 @@ def parse(page):
             text = one_line(text)
             released = parse_date(f"{month} {day}, {year}")
             for model_id in MODEL_TAG.findall(tags):
+                if model_id.endswith(SKIP):
+                    continue
                 name, url = find_name(model_id, text)
                 models.append(Model(COMPANY, model_id, name, released, url, is_preview(model_id), text))
     return first_releases(models)

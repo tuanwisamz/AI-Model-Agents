@@ -10,6 +10,7 @@ from telegram.error import NetworkError
 
 from src.agent import agent
 from src.agent.memory import Memory
+from src.models.llm_client import LLMError
 from src.tools import telegram_bot
 from src.tools.common import Model, SourceError
 from src.utils.config import Config
@@ -39,6 +40,12 @@ def path(tmp_path):
     return path
 
 
+@pytest.fixture(autouse=True)
+def no_summary(monkeypatch):
+    """Tests do not need Ollama."""
+    monkeypatch.setattr(telegram_bot, "summarize", lambda model: "")
+
+
 def send(bot, path):
     asyncio.run(telegram_bot.send_waiting(bot, 42, path))
 
@@ -49,7 +56,32 @@ def test_alert_is_sent_once(path):
     bot = FakeBot()
     send(bot, path)
     send(bot, path)
-    assert bot.sent == ["Anthropic released Claude Opus 2 (preview) on December 21, 2026\nhttps://example.com"]
+    assert bot.sent == ["Anthropic released Claude Opus 2 (preview) on December 21, 2026\n\nhttps://example.com"]
+
+
+def test_alert_with_summary(path, monkeypatch):
+    monkeypatch.setattr(telegram_bot, "summarize", lambda model: "Good at coding.")
+    with Memory(path) as memory:
+        memory.save("Anthropic", [make("Claude Opus 2", 21)])
+    bot = FakeBot()
+    send(bot, path)
+    assert bot.sent == ["Anthropic released Claude Opus 2 on December 21, 2026\n\nGood at coding.\n\nhttps://example.com"]
+
+
+def test_alerts_are_sent_if_ollama_is_off(path, monkeypatch):
+    asked = []
+
+    def fail(model):
+        asked.append(model)
+        raise LLMError("off")
+
+    monkeypatch.setattr(telegram_bot, "summarize", fail)
+    with Memory(path) as memory:
+        memory.save("Anthropic", [make("Claude Opus 2", 2), make("Claude Opus 3", 3)])
+    bot = FakeBot()
+    send(bot, path)
+    assert len(bot.sent) == 2
+    assert len(asked) == 1  # does not wait again for the second alert
 
 
 def test_failed_alert_is_sent_later(path):

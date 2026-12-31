@@ -9,6 +9,7 @@
 
 ## Alerts
 - You only get a message when there is a new model
+- It includes a short summary written by AI on your device. Check the link for exact details
 - Early versions are marked as "preview"
 - No messages about price changes or retired models
 
