@@ -4,6 +4,7 @@ import re
 from src.tools.common import Model, first_releases, is_preview, one_line, parse_date
 
 COMPANY = "OpenAI"
+BRAND = "GPT"
 PAGE_URL = "https://developers.openai.com/api/docs/changelog"
 MARKDOWN_URL = PAGE_URL + ".md"
 

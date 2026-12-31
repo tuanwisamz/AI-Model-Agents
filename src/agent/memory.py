@@ -23,9 +23,12 @@ CREATE TABLE IF NOT EXISTS models (
 CREATE TABLE IF NOT EXISTS sources (
     company      TEXT PRIMARY KEY,
     failures     INTEGER NOT NULL DEFAULT 0,  -- failures in a row
-    last_success TEXT                         -- empty = never worked yet
+    last_success TEXT,                        -- empty = never worked yet
+    warned       INTEGER NOT NULL DEFAULT 0   -- 1 = user was told about the failures
 );
 """
+
+WARN_AFTER = 3  # failures in a row
 
 
 class Memory:
@@ -34,6 +37,9 @@ class Memory:
         self.db = sqlite3.connect(path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(TABLES)
+        # Databases made before warnings existed do not have this column
+        if "warned" not in [row["name"] for row in self.db.execute("PRAGMA table_info(sources)")]:
+            self.db.execute("ALTER TABLE sources ADD COLUMN warned INTEGER NOT NULL DEFAULT 0")
 
     def __enter__(self):
         return self
@@ -61,7 +67,7 @@ class Memory:
                     new.append(model)
             self.db.execute(
                 """INSERT INTO sources (company, failures, last_success) VALUES (?, 0, ?)
-                   ON CONFLICT (company) DO UPDATE SET failures = 0, last_success = excluded.last_success""",
+                   ON CONFLICT (company) DO UPDATE SET failures = 0, warned = 0, last_success = excluded.last_success""",
                 (company, now),
             )
         return new
@@ -76,6 +82,10 @@ class Memory:
             )
         return self.db.execute("SELECT failures FROM sources WHERE company = ?", (company,)).fetchone()["failures"]
 
+    def models(self, company):
+        rows = self.db.execute("SELECT * FROM models WHERE company = ?", (company,))
+        return [_to_model(row) for row in rows]
+
     def waiting_alerts(self):
         """Models whose alert was not sent yet, oldest first."""
         rows = self.db.execute("SELECT * FROM models WHERE alerted_at IS NULL ORDER BY released, company, model_id")
@@ -84,9 +94,18 @@ class Memory:
     def mark_alerted(self, model):
         with self.db:
             self.db.execute(
-                "UPDATE models SET alerted_at = ? WHERE company = ? AND model_id = ?",
+                "UPDATE models SET alerted_at = ? WHERE company = ? AND model_id = ? AND alerted_at IS NULL",
                 (_now(), model.company, model.model_id),
             )
+
+    def waiting_warnings(self):
+        """Companies that keep failing and the user was not told yet."""
+        rows = self.db.execute("SELECT company FROM sources WHERE failures >= ? AND warned = 0", (WARN_AFTER,))
+        return [row["company"] for row in rows]
+
+    def mark_warned(self, company):
+        with self.db:
+            self.db.execute("UPDATE sources SET warned = 1 WHERE company = ?", (company,))
 
 
 def _to_model(row):

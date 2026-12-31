@@ -1,9 +1,14 @@
 """Runs the flow: fetch each page, compare with the saved models, save the new ones."""
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
+from src.agent.memory import Memory
+from src.agent.search import find_model
 from src.tools import SOURCES
 from src.tools.common import SourceError, fetch_models
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -34,8 +39,26 @@ def check(memory, sources=SOURCES):
     for source, models, error in fetch_all(sources):
         company = source.COMPANY
         if error:
-            results.append(Result(company, error=error, failures=memory.save_failure(company)))
+            result = Result(company, error=error, failures=memory.save_failure(company))
+            log.warning("%s. Failures in a row: %s", error, result.failures)
+            results.append(result)
             continue
         first_check = memory.is_first_check(company)
-        results.append(Result(company, memory.save(company, models), first_check))
+        result = Result(company, memory.save(company, models), first_check)
+        if first_check:
+            log.info("%s: first check, saved %s models", company, len(result.new))
+        else:
+            log.info("%s: %s", company, ", ".join(model.model_id for model in result.new) or "nothing new")
+        results.append(result)
     return results
+
+
+def ask(path, source, text):
+    """Check one page again and find the model in the text. Return (model or None, error)."""
+    _, models, error = _fetch(source)
+    with Memory(path) as memory:
+        if error:
+            log.warning("%s. Using saved models", error)
+        else:
+            memory.save(source.COMPANY, models)
+        return find_model(source, text, memory.models(source.COMPANY)), error

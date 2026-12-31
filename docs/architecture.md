@@ -25,17 +25,20 @@
 - Check every 6 hours by default (can be changed)
 - Telegram uses polling, so no public address is needed
 - The bot only replies to the owner's chat ID
+- An alert counts as sent only after Telegram accepts it. If not, it is sent at the next check
+- The bot token is never written to the logs
 - If a source fails, log it and retry at the next check. Alert the user after 3 failures in a row
 
 ## Planned Folder Structure
 ```
 main.py                    start, schedule
 requirements.txt           Python packages
-.env.example               bot token, chat ID
+.env.example               bot token, chat ID, check hours
 src/
   agent/
     agent.py               runs the flow
     memory.py              saved models (SQLite)
+    search.py              finds the model you ask about
   tools/
     common.py              shared by all sources
     anthropic_source.py    one file per company

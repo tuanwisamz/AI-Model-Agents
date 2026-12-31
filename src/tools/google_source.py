@@ -4,6 +4,7 @@ import re
 from src.tools.common import Model, first_releases, is_preview, one_line, parse_date
 
 COMPANY = "Google"
+BRAND = "Gemini"
 SITE = "https://aistudio.google.com"
 PAGE_URL = SITE + "/docs/changelog"
 MARKDOWN_URL = PAGE_URL + ".md.txt"
