@@ -56,6 +56,11 @@ def check(memory, sources=SOURCES):
     return results
 
 
+def check_all(path):
+    with Memory(path) as memory:
+        return check(memory)
+
+
 def ask(path, source, text):
     """Check one page again and find the model in the text. Return (model or None, error)."""
     _, models, error = _fetch(source)

@@ -2,7 +2,7 @@
 
 Open source local AI Agents that track new AI model releases from Anthropic, OpenAI and Google, and send them to you on Telegram.
 
-**Status:** in progress. It can send alerts with a short summary and answer questions, but does not check on a schedule yet.
+**Status:** working on Windows. It checks at start and every 6 hours, sends alerts with a short summary and answers questions.
 
 ## What you need
 - Python
@@ -27,6 +27,15 @@ copy .env.example .env
 .venv\Scripts\python main.py --check   # look for new models and send alerts
 .venv\Scripts\python main.py --list    # show the newest models
 ```
+
+## Run it in the background (Windows)
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install_startup.ps1     # start now and at each login
+powershell -ExecutionPolicy Bypass -File scripts\uninstall_startup.ps1   # stop and undo
+```
+- There is no window. See `logs\agent.log` for what it does
+- After changing `.env` or the code, run the install script again
+- It checks every 6 hours. Change `CHECK_HOURS` in `.env`
 
 ## Docs
 - [About](docs/about.md): what the project does

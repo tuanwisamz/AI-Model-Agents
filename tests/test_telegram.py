@@ -84,6 +84,18 @@ def test_alerts_are_sent_if_ollama_is_off(path, monkeypatch):
     assert len(asked) == 1  # does not wait again for the second alert
 
 
+def test_two_checks_together_send_one_alert(path):
+    with Memory(path) as memory:
+        memory.save("Anthropic", [make("Claude Opus 2", 21)])
+    bot = FakeBot()
+
+    async def both():
+        await asyncio.gather(telegram_bot.send_waiting(bot, 42, path), telegram_bot.send_waiting(bot, 42, path))
+
+    asyncio.run(both())
+    assert len(bot.sent) == 1
+
+
 def test_failed_alert_is_sent_later(path):
     with Memory(path) as memory:
         memory.save("Anthropic", [make("Claude Opus 2", 2), make("Claude Opus 3", 3)])

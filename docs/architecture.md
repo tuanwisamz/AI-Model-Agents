@@ -1,4 +1,4 @@
-## Planned Stack
+## Stack
 - Language: Python
 - brain/AI model: qwen3.5:4b (open source from ollama)
 - Output/Chatting: telegram bot
@@ -25,14 +25,16 @@
 - A summary with a number that is not on the page is not used
 - If Ollama is off or takes over 60 seconds, the alert is sent without a summary
 - First run saves the current models without sending alerts
-- Check every 6 hours by default (can be changed)
+- Check at start, then every 6 hours by default (`CHECK_HOURS` in `.env`)
+- A check missed during sleep runs after waking up. With no internet, it tries again after 10 minutes
+- Only one copy of the program can run at a time
 - Telegram uses polling, so no public address is needed
 - The bot only replies to the owner's chat ID
 - An alert counts as sent only after Telegram accepts it. If not, it is sent at the next check
 - The bot token is never written to the logs
 - If a source fails, log it and retry at the next check. Alert the user after 3 failures in a row
 
-## Planned Folder Structure
+## Folder Structure
 ```
 main.py                    start, schedule
 requirements.txt           Python packages
@@ -55,6 +57,10 @@ src/
   utils/
     config.py              settings
     logger.py              logs
+    lock.py                only one copy at a time
+scripts/
+  install_startup.ps1      start at Windows login
+  uninstall_startup.ps1    undo it
 tests/                     tests and saved sample pages
 data/                      database file (models.db)
 logs/                      log files

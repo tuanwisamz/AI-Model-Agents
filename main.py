@@ -3,12 +3,10 @@ import asyncio
 import logging
 import sys
 
-from telegram.error import TelegramError
-
-from src.agent.agent import check, fetch_all
-from src.agent.memory import DB_PATH, Memory
-from src.tools.telegram_bot import run_bot, send_once
+from src.agent.agent import fetch_all
+from src.tools.telegram_bot import check_once, run_bot
 from src.utils.config import ConfigError, load_config
+from src.utils.lock import take_lock
 from src.utils.logger import setup_logs
 
 log = logging.getLogger("main")
@@ -28,19 +26,28 @@ def list_models(count):
     return ok
 
 
-def check_models(config, path=DB_PATH):
-    """Look for new models, save them and send the alerts. Return False if something failed."""
-    with Memory(path) as memory:
-        ok = not any(result.error for result in check(memory))
-    if config.owner_chat_id is None:
-        log.warning("No alerts sent: OWNER_CHAT_ID is empty")
+def start(check_only):
+    """Start the bot, or check once. Return False if something failed."""
+    try:
+        config = load_config()
+    except ConfigError as error:
+        setup_logs()
+        log.error("Problem in .env: %s", error)
+        return False
+    setup_logs(config.bot_token)
+
+    lock = take_lock()  # kept until the program ends
+    if lock is None:
+        log.error("The bot is already running, maybe in the background")
         return False
     try:
-        asyncio.run(send_once(config, path))
-    except TelegramError as error:
-        log.error("Could not send alerts, will try again at the next check: %s", error)
+        if check_only:
+            return asyncio.run(check_once(config))
+        run_bot(config)
+        return True
+    except Exception:  # without a window, the log is the only place to see this
+        log.exception("The program stopped because of an error")
         return False
-    return ok
 
 
 def main():
@@ -48,22 +55,10 @@ def main():
     parser.add_argument("--list", type=int, nargs="?", const=5, metavar="COUNT", help="show the newest models of each company (default: 5)")
     parser.add_argument("--check", action="store_true", help="look for new models once and send alerts")
     args = parser.parse_args()
-    sys.stdout.reconfigure(errors="replace")
-    if args.list is not None:
-        sys.exit(0 if list_models(args.list) else 1)
-
-    try:
-        config = load_config()
-    except ConfigError as error:
-        sys.exit(f"Problem in .env: {error}")
-    setup_logs(config.bot_token)
-    if args.check:
-        sys.exit(0 if check_models(config) else 1)
-    try:
-        run_bot(config)
-    except TelegramError as error:
-        log.error("The bot stopped: %s", error)
-        sys.exit(1)
+    if sys.stdout:  # there is none when it runs without a window
+        sys.stdout.reconfigure(errors="replace")
+    ok = list_models(args.list) if args.list is not None else start(args.check)
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

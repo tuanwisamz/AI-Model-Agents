@@ -22,9 +22,14 @@ def setup_logs(secret="", path=LOG_PATH):
     # At most 3 files of 1 MB
     file = RotatingFileHandler(path, maxBytes=1_000_000, backupCount=2, encoding="utf-8")
     file.setFormatter(HideSecret("%(asctime)s %(levelname)s %(message)s", secret))
-    screen = logging.StreamHandler(sys.stdout)
-    screen.setFormatter(HideSecret("%(message)s", secret))
-    logging.basicConfig(level=logging.INFO, handlers=[file, screen], force=True)
+    handlers = [file]
+    if sys.stdout:  # there is none when it runs without a window
+        screen = logging.StreamHandler(sys.stdout)
+        screen.setFormatter(HideSecret("%(message)s", secret))
+        handlers.append(screen)
+    logging.basicConfig(level=logging.INFO, handlers=handlers, force=True)
     # These log every request, and the address contains the bot token
     for name in ("httpx", "httpcore"):
         logging.getLogger(name).setLevel(logging.WARNING)
+    # Logs every run of the schedule, once a minute
+    logging.getLogger("apscheduler").setLevel(logging.ERROR)
