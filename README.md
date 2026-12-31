@@ -40,3 +40,6 @@ powershell -ExecutionPolicy Bypass -File scripts\uninstall_startup.ps1   # stop 
 ## Docs
 - [About](docs/about.md): what the project does
 - [Architecture](docs/architecture.md): stack, flow and folder structure
+
+## License
+[MIT](LICENSE)
